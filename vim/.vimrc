@@ -1,105 +1,90 @@
-inoremap jk <ESC>
-set nocompatible              " be iMproved, required
+if !has('nvim')
+  set nocompatible
+  set encoding=utf-8
+endif
 let mapleader = ","
+inoremap jk <Esc>
 
-set guifont=MesloLGS\ NF:h15
+if has('gui_macvim')
+  set guifont=MesloLGS\ NF:h15
+endif
 
-syntax on " highlight syntax
-set number " show line numbers
-set noswapfile " disable the swapfile
-set hlsearch " highlight all results
-set ignorecase " ignore case in search
-set incsearch " show search results as you type
-
-"Spell check shortcuts
-set spell spelllang=en_us
-nnoremap <leader>f 1z=
-nnoremap <leader>s :set spell!<CR>
-vnoremap . :norm.<CR>
-
-" Delete the Ctrl-M characters from the end of files
-":%s/s+$//
-
-filetype plugin on
-
-call plug#begin()
-
-Plug 'junegunn/fzf', { 'do': { -> fzf#install() } }
-Plug 'junegunn/fzf.vim'
-
-Plug 'tpope/vim-surround'
-
-Plug 'scrooloose/nerdtree'
-
-Plug 'scrooloose/syntastic'
-
-Plug 'vim-airline/vim-airline'
-
-Plug 'tpope/vim-commentary'
-
-Plug 'tpope/vim-fugitive'
-
-Plug 'tpope/vim-rails'
-
-Plug 'easymotion/vim-easymotion'
-
-Plug 'ntpeters/vim-better-whitespace'
-
-Plug 'mileszs/ack.vim'
-
-Plug 'vim-ruby/vim-ruby'
-
-Plug 'NLKNguyen/papercolor-theme'
-
-"Plug 'tpope/vim-endwise'
-"
-"Plug 'yggdroot/indentline'
-"
-"Plug 'dense-analysis/ale'
-"
-"Plug 'tpope/vim-sensible'
-"
-"Plug 'tpope/vim-unimpaired'
-"
-"Plug 'tpope/vim-repeat'
-"
-"Plug 'vim-test/vim-test'
-"
-
-call plug#end()
-
-syntax enable
-
-set encoding=utf-8
-set showcmd                     " display incomplete commands
-
-"" Whitespace
-set nowrap                      " don't wrap lines
-set tabstop=2 shiftwidth=2      " a tab is two spaces (or set this to 4)
-set expandtab                   " use spaces, not tabs (optional)
-set backspace=indent,eol,start  " backspace through everything in insert mode
-
-" Don't create backups
-set noswapfile
-set nobackup
-set nowb
-
-let g:ackprg = 'ag --vimgrep --smart-case --hidden'
-cnoreabbrev ag Ack
-
+set number showcmd nowrap
+set hlsearch ignorecase smartcase incsearch
+set nospell spelllang=en_us
+augroup prose_spell
+  autocmd!
+  autocmd FileType * let &l:spell = index(['markdown', 'text', 'gitcommit'], &l:filetype) >= 0
+augroup END
+set tabstop=2 shiftwidth=2 expandtab
+set backspace=indent,eol,start
 set tags=tags
 
-map <Leader>t :FZF<CR>
+" Share swap files so Vim and Neovim can detect concurrent edits.
+" A trailing // encodes the full file path to avoid basename collisions.
+let s:state = expand('~/.local/state/vim')
+let s:undo = has('nvim') ? 'undo-nvim' : 'undo-vim'
+let s:root = escape(s:state, ' ,')
+let &directory = s:root . '/swap//'
+let &backupdir = s:root . '/backup//'
+let &undodir = s:root . '/' . s:undo . '//'
+for s:dir in ['swap', 'backup', s:undo]
+  call mkdir(s:state . '/' . s:dir, 'p', 0700)
+endfor
+set swapfile nobackup writebackup undofile
 
-set clipboard=unnamed           " User system clipboard
+if has('nvim-0.10') && !empty($SSH_CONNECTION)
+  " Copy explicitly to the SSH client's clipboard. Keep normal yanks local.
+  let g:clipboard = 'osc52'
+  set clipboard=
+  nnoremap <leader>y "+yy
+  xnoremap <leader>y "+y
+elseif has('clipboard')
+  set clipboard=unnamed
+endif
 
-nnoremap <c-j> <c-w>j
-nnoremap <c-k> <c-w>k
-nnoremap <c-h> <c-w>h
-nnoremap <c-l> <c-w>l
+nnoremap <leader>f 1z=
+nnoremap <leader>s :setlocal spell!<CR>
+xnoremap . :normal! .<CR>
+nnoremap <C-j> <C-w>j
+nnoremap <C-k> <C-w>k
+nnoremap <C-h> <C-w>h
+nnoremap <C-l> <C-w>l
+nnoremap <CR> :nohlsearch<CR>
 
-" Return unhighlights current search
-nnoremap <CR> :nohlsearch<cr>
+if !empty(globpath(&runtimepath, 'autoload/plug.vim'))
+  call plug#begin()
+  Plug 'junegunn/fzf', { 'do': { -> fzf#install() } }
+  Plug 'junegunn/fzf.vim'
+  Plug 'tpope/vim-surround'
+  Plug 'preservim/nerdtree'
+  Plug 'dense-analysis/ale'
+  Plug 'vim-airline/vim-airline'
+  Plug 'tpope/vim-commentary'
+  Plug 'tpope/vim-fugitive'
+  Plug 'tpope/vim-rails'
+  Plug 'easymotion/vim-easymotion'
+  Plug 'ntpeters/vim-better-whitespace'
+  Plug 'vim-ruby/vim-ruby'
+  Plug 'NLKNguyen/papercolor-theme'
+  call plug#end()
+
+  nnoremap <leader>t :Files<CR>
+  nnoremap <leader>r :Rg<CR>
+else
+  filetype plugin indent on
+  syntax enable
+endif
 
 set background=dark
-colorscheme PaperColor
+if !empty(globpath(&runtimepath, 'colors/PaperColor.vim'))
+  colorscheme PaperColor
+endif
+
+" Neovim can detect true color after PaperColor has selected its palette.
+if has('nvim')
+  augroup papercolor_terminal
+    autocmd!
+    autocmd OptionSet termguicolors if get(g:, 'colors_name', '') ==# 'PaperColor' | colorscheme PaperColor | endif
+  augroup END
+endif
